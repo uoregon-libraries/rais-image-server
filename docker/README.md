@@ -5,8 +5,10 @@ including a test image for the compose-based demo.
 
 ## Building docker images
 
-The easiest way to use these is from the parent directory's `Makefile` via
-`make docker`.
+From the project root, run `make docker` to build the local `rais:dev` and
+`rais:dev-alpine` images. The demo uses the published image by default.
+To try a local build, copy [`compose.override-example.yml`](../compose.override-example.yml)
+to `compose.override.yml` and uncomment the `image:` line for the build you want.
 
 ## Running the demo
 
