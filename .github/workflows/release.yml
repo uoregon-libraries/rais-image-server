@@ -1,12 +1,31 @@
 name: Release
 
-# Stable release tags only ("v4.2.3", not "v4.2.0-rc1"): prerelease images
-# have never been published, and skipping them here keeps the "latest" /
-# "alpine" floating tags from ever pointing at an RC.
+# Publishes the stable release images:
+#
+# - Pushing a stable release tag ("v4.2.3", not "v4.2.0-rc1") builds that
+#   release. Prerelease images have never been published, and skipping them
+#   keeps the "latest" / "alpine" floating tags from ever pointing at an RC.
+# - Once a month the newest stable release is rebuilt from its tag and its
+#   tags are republished, so the images pick up Go toolchain and base-image
+#   (Debian/Alpine packages, libopenjp2) security fixes between releases.
+#   GitHub only runs schedules from the default branch's copy of this file,
+#   and in public repos it turns them off after 60 days without repository
+#   activity: re-enable from the Actions tab if that happens.
+# - "Run workflow" on the Actions tab does the same rebuild on demand.
 on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
+  schedule:
+    # 10:23 UTC on the 1st. Off the hour because GitHub delays or drops
+    # scheduled runs when load peaks at the top of the hour.
+    - cron: "23 10 1 * *"
+  workflow_dispatch:
+
+# A tag push and a rebuild publish the same tags: queue them, don't race
+concurrency:
+  group: release-images
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -23,26 +42,38 @@ jobs:
         # "alpine" for alpine.
         include:
           - dockerfile: docker/Dockerfile
+            alpine: false
             flavor: latest=true
-            tags: |
-              type=semver,pattern={{version}}
-              type=semver,pattern={{major}}.{{minor}}
-              type=semver,pattern={{major}}
           - dockerfile: docker/Dockerfile-alpine
+            alpine: true
             flavor: |
               latest=false
               suffix=-alpine
-            tags: |
-              type=semver,pattern={{version}}
-              type=semver,pattern={{major}}.{{minor}}
-              type=semver,pattern={{major}}
-              type=raw,value=alpine,suffix=
     steps:
       - uses: actions/checkout@v6
         with:
           # The Dockerfiles ADD ./.git and stamp version.Version via
           # `git describe --tags`, so tags and history must be present
           fetch-depth: 0
+
+      # Tag pushes build the pushed tag. Scheduled and manual runs start on
+      # main, so they find the newest stable tag and check it out: a rebuild
+      # uses that release's code and Dockerfiles, only with fresh base images.
+      - name: Choose the release to build
+        id: release
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag=$(git tag --list --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n 1p)
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::not a stable release tag: '$tag'"
+            exit 1
+          fi
+          git checkout --quiet "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -58,7 +89,15 @@ jobs:
         with:
           images: ghcr.io/uoregon-libraries/rais
           flavor: ${{ matrix.flavor }}
-          tags: ${{ matrix.tags }}
+          # "value" feeds the semver patterns on runs that aren't tag pushes
+          tags: |
+            type=semver,pattern={{version}},value=${{ steps.release.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.release.outputs.tag }}
+            type=semver,pattern={{major}},value=${{ steps.release.outputs.tag }}
+            type=raw,value=alpine,suffix=,enable=${{ matrix.alpine }}
+          # The generated revision label is the commit the run started on,
+          # which for a rebuild is main, not the release
+          labels: org.opencontainers.image.revision=${{ steps.release.outputs.sha }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -67,6 +106,9 @@ jobs:
           # so the .git directory is available inside the build
           context: .
           file: ${{ matrix.dockerfile }}
+          # Always fetch the newest base images; picking up their fixes is
+          # the point of a rebuild
+          pull: true
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
