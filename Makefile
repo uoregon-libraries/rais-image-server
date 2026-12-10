@@ -65,7 +65,7 @@ distclean: clean
 # Generate the docker images
 docker: | generate
 	docker pull golang:1
-	docker pull golang:1-alpine
+	docker pull golang:1-alpine3.25
 	docker build --rm --target build -f $(MakefileDir)/docker/Dockerfile -t rais:build $(MakefileDir)
 	docker build --rm -f $(MakefileDir)/docker/Dockerfile -t rais:dev $(MakefileDir)
 	make docker-alpine
