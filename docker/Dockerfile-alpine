@@ -3,7 +3,15 @@
 # Example:
 #
 #     docker build --rm -t rais:latest-alpine -f ./docker/Dockerfile-alpine .
-FROM golang:1-alpine AS build
+
+# NOTE: the build and production stages must use the same Alpine release
+# (currently 3.25) so that the musl and libopenjp2 rais-server links against
+# at build time match what the production image provides at runtime. If you
+# bump one, bump the other. Pin the release, not "latest": the release
+# workflow rebuilds and publishes these images monthly with no tests, which
+# should only ever pick up patch updates. Each Alpine release gets about two
+# years of security fixes, so move to a newer one before that runs out.
+FROM golang:1-alpine3.25 AS build
 LABEL maintainer="Jeremy Echols <jechols@uoregon.edu>"
 
 # Install all the build dependencies
@@ -33,7 +41,7 @@ RUN make rais-server
 RUN upx ./bin/rais-server
 
 # Production image just installs runtime deps and copies in the binaries
-FROM alpine:3.24 AS production
+FROM alpine:3.25 AS production
 LABEL maintainer="Jeremy Echols <jechols@uoregon.edu>"
 
 # Add our user and group first to make sure their IDs get assigned consistently
