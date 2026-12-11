@@ -110,7 +110,7 @@ IIIFWebPath = "/iiif"
 #   from multiple hostnames, but you want a canonical response
 #
 # Env: RAIS_IIIFBASEURL
-# CLI: --iiig-base-url
+# CLI: --iiif-base-url
 #IIIFBaseURL = "http://rais.my.edu:12415"
 
 # InfoCacheLen: Optional, defaults to 10000.  Set this to 0 to avoid caching
