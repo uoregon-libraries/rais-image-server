@@ -24,3 +24,7 @@ cp /some/jp2/sources/*.jp2 ./docker/images/
 # Run nginx and RAIS
 docker compose up
 ```
+
+The demo gallery is generated when the `web` container starts. If you add or
+remove images in `docker/images/` while the demo is running, run
+`docker compose restart web` to refresh the gallery, then reload the page.
