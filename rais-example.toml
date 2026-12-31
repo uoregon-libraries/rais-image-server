@@ -125,6 +125,9 @@ InfoCacheLen = 10000
 
 # CapabilitiesFile: Optional, allows removal of undesired capabilities, such as
 # image mirroring, TIFF output, etc.  See cap-max.toml and cap-level0.toml.
+#
+# Env: RAIS_CAPABILITIESFILE
+# CLI: --capabilities-file
 CapabilitiesFile = ""
 
 # TileCacheLen: Optional, defaults to 0.  Set this to the *number* of tiles
