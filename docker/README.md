@@ -24,3 +24,9 @@ cp /some/jp2/sources/*.jp2 ./docker/images/
 # Run nginx and RAIS
 docker compose up
 ```
+
+Note: the demo page is generated when the `web` container starts. If you change
+what's in `docker/images/` while the demo is running, restart the web
+service[^1] to get your changes to show.
+
+[^1]: `docker compose restart web`
