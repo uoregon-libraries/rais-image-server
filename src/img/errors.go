@@ -12,5 +12,6 @@ const (
 	ErrDoesNotExist           imgError = "image file does not exist"
 	ErrInvalidFiletype        imgError = "invalid or unknown file type"
 	ErrDimensionsExceedLimits imgError = "requested image size exceeds server maximums"
+	ErrRegionOutOfBounds      imgError = "requested region is empty or outside the image"
 	ErrNotStreamable          imgError = "no registered streamers"
 )

@@ -317,6 +317,9 @@ func newImageResError(err error) *HandlerError {
 	if errors.Is(err, img.ErrDimensionsExceedLimits) {
 		return NewError(err.Error(), 501)
 	}
+	if errors.Is(err, img.ErrRegionOutOfBounds) {
+		return NewError(err.Error(), 400)
+	}
 	if errors.Is(err, img.ErrDoesNotExist) {
 		return NewError("image resource does not exist", 404)
 	}

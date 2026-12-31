@@ -1,6 +1,7 @@
 package img
 
 import (
+	"errors"
 	"image"
 	"math"
 	"rais/src/iiif"
@@ -60,6 +61,45 @@ func TestSquareRegionWide(t *testing.T) {
 	assert.Equal(0, d.crop.Min.Y, "wide image top", t)
 	assert.Equal(2325, d.crop.Max.X, "wide image right", t)
 	assert.Equal(650, d.crop.Max.Y, "wide image bottom", t)
+}
+
+// TestRegionPastEdge verifies that a region which extends past the image is
+// cropped at the image's edge and is not stretched to the requested size
+func TestRegionPastEdge(t *testing.T) {
+	var tests = map[string]struct {
+		request string
+		crop    image.Rectangle
+		w, h    int
+	}{
+		"full size":        {"300,500,512,512/full", image.Rect(300, 500, 400, 650), 100, 150},
+		"scaled by width":  {"300,500,512,512/50,", image.Rect(300, 500, 400, 650), 50, 75},
+		"scaled by pct":    {"300,500,512,512/pct:50", image.Rect(300, 500, 400, 650), 50, 75},
+		"max size":         {"0,0,1000,1000/max", image.Rect(0, 0, 400, 650), 400, 650},
+		"inside the image": {"100,200,50,60/full", image.Rect(100, 200, 150, 260), 50, 60},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var d = &fakeDecoder{w: 400, h: 650, tw: 64, th: 64, l: 1}
+			var res = &Resource{decoder: d}
+			var url, _ = iiif.NewURL("identifier/" + tc.request + "/0/default.jpg")
+			var _, err = res.Apply(url, unlimited)
+			assert.NilError(err, "res.Apply should not have errors", t)
+			assert.Equal(tc.crop, d.crop, "crop", t)
+			assert.Equal(tc.w, d.resizeW, "resize width", t)
+			assert.Equal(tc.h, d.resizeH, "resize height", t)
+		})
+	}
+}
+
+func TestRegionOutsideImage(t *testing.T) {
+	for _, region := range []string{"400,0,10,10", "0,650,10,10", "5000,5000,512,512"} {
+		var d = &fakeDecoder{w: 400, h: 650, tw: 64, th: 64, l: 1}
+		var res = &Resource{decoder: d}
+		var url, _ = iiif.NewURL("identifier/" + region + "/full/0/default.jpg")
+		var _, err = res.Apply(url, unlimited)
+		assert.True(errors.Is(err, ErrRegionOutOfBounds), region+" should be out of bounds", t)
+	}
 }
 
 func TestMaxSizeNoConstraints(t *testing.T) {

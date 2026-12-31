@@ -82,7 +82,8 @@ func (r Region) Valid() bool {
 }
 
 // GetCrop determines the cropped area that this region represents given an
-// image width and height
+// image width and height. A region which extends past the image is cropped at
+// the image's edge, so the result is empty if they don't overlap at all.
 func (r Region) GetCrop(w, h int) image.Rectangle {
 	crop := image.Rect(0, 0, w, h)
 
@@ -106,5 +107,5 @@ func (r Region) GetCrop(w, h int) image.Rectangle {
 		)
 	}
 
-	return crop
+	return crop.Intersect(image.Rect(0, 0, w, h))
 }
