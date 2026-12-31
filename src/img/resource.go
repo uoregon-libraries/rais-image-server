@@ -149,6 +149,9 @@ func (res *Resource) Apply(u *iiif.URL, max Constraint) (image.Image, error) {
 	// Crop and resize have to be prepared before we can decode
 	w, h := decoder.GetWidth(), decoder.GetHeight()
 	crop := u.Region.GetCrop(w, h)
+	if crop.Empty() {
+		return nil, ErrRegionOutOfBounds
+	}
 
 	// If size is "max", we actually want the "best fit" size type, but with our
 	// constraints used instead of a user-supplied value.
